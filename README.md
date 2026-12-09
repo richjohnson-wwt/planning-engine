@@ -113,6 +113,14 @@ Custom Parameters:
     }'
 ```
 
+6. Delete workspace (cleanup)
+
+```
+    curl -X 'DELETE' \
+        'http://127.0.0.1:8000/workspaces/foo' \
+        -H 'accept: application/json'
+```
+
 
 ## Multi day notes 
 
