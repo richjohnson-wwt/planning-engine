@@ -1,13 +1,14 @@
 """
 Workspace Management API Router
 """
-from fastapi import APIRouter, Depends, UploadFile, File, Form
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
 from pydantic import BaseModel
 from pathlib import Path
 import logging
 import json
 import tempfile
 import os
+import shutil
 
 from planning_engine import new_workspace, parse_excel
 from planning_engine.paths import get_project_root
@@ -37,6 +38,10 @@ class WorkspaceRequest(BaseModel):
 
 class WorkspaceResponse(BaseModel):
     workspace_path: str
+    message: str
+
+
+class DeleteWorkspaceResponse(BaseModel):
     message: str
 
 
@@ -182,10 +187,79 @@ def create_workspace(request: WorkspaceRequest, current_user: UserInDB = Depends
     )
 
 
+@router.delete("/{workspace_name}", response_model=DeleteWorkspaceResponse)
+def delete_workspace(workspace_name: str, current_user: UserInDB = Depends(set_user_context)):
+    """Delete a workspace and all its contents for the authenticated user"""
+    logger = logging.getLogger(__name__)
+    logger.info(f"Deleting workspace '{workspace_name}' for user '{current_user.username}'")
+    
+    # Validate workspace name to prevent path traversal attacks
+    # Reject names containing path separators or parent directory references
+    if "/" in workspace_name or "\\" in workspace_name or ".." in workspace_name:
+        logger.warning(f"Invalid workspace name rejected: '{workspace_name}' (contains path traversal characters)")
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid workspace name: cannot contain '/', '\\', or '..'"
+        )
+    
+    # Get workspace directory (automatically user-scoped via context)
+    workspace_dir = get_project_root() / "workspace"
+    workspace_path = workspace_dir / workspace_name
+    
+    # Verify the resolved path is a direct child of the workspace root
+    # This prevents any potential path traversal even if workspace_name was crafted maliciously
+    try:
+        workspace_path = workspace_path.resolve()
+        workspace_dir = workspace_dir.resolve()
+        
+        # Check that workspace_path is under workspace_dir and is exactly one level deep
+        if workspace_path.parent != workspace_dir:
+            logger.error(f"Security violation: workspace path '{workspace_path}' is not a direct child of '{workspace_dir}'")
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid workspace name: path traversal detected"
+            )
+    except (OSError, RuntimeError) as e:
+        logger.error(f"Error resolving workspace path: {e}")
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid workspace name"
+        )
+    
+    # Check if workspace exists
+    if not workspace_path.exists():
+        logger.warning(f"Workspace '{workspace_name}' does not exist for user '{current_user.username}'")
+        raise HTTPException(
+            status_code=404,
+            detail=f"Workspace '{workspace_name}' not found"
+        )
+    
+    # Ensure it's a directory
+    if not workspace_path.is_dir():
+        logger.error(f"Path '{workspace_path}' exists but is not a directory")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Workspace '{workspace_name}' is not a valid directory"
+        )
+    
+    # Delete the workspace directory recursively
+    try:
+        shutil.rmtree(workspace_path)
+        logger.info(f"Workspace '{workspace_name}' deleted successfully for user '{current_user.username}'")
+        return DeleteWorkspaceResponse(
+            message=f"Workspace '{workspace_name}' deleted"
+        )
+    except Exception as e:
+        logger.error(f"Failed to delete workspace '{workspace_name}': {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to delete workspace: {str(e)}"
+        )
+
+
 @router.post("/parse-excel", response_model=ParseExcelResponse)
 def parse_excel_file(request: ParseExcelRequest, current_user: UserInDB = Depends(set_user_context)):
     """Parse an Excel file and map columns to standard fields, organized by state"""
-    from fastapi import HTTPException
     
     try:
         state_files = parse_excel(
@@ -223,7 +297,6 @@ async def parse_excel_upload(
     column_mapping: str = Form(...)
 ):
     """Parse an uploaded Excel file and map columns to standard fields, organized by state"""
-    from fastapi import HTTPException
     
     # Parse the JSON column mapping
     column_mapping_dict = json.loads(column_mapping)

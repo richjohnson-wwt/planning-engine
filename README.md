@@ -1,4 +1,3 @@
-
 # User request features
 
 Custom Parameters:
@@ -111,6 +110,15 @@ Custom Parameters:
     "service_minutes_per_site": 60,
     "holidays": [],
     }'
+```
+
+6. Delete workspace
+
+```
+    curl -X 'DELETE' \
+        'http://127.0.0.1:8000/workspaces/foo' \
+        -H 'accept: application/json' \
+        -H 'Authorization: Bearer <your_jwt_token>'
 ```
 
 
