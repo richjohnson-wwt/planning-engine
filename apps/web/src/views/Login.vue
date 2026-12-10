@@ -20,14 +20,36 @@
         
         <div class="form-group">
           <label for="password">Password</label>
-          <input
-            id="password"
-            v-model="password"
-            type="password"
-            placeholder="Enter password"
-            required
-            :disabled="loading"
-          />
+          <div class="password-wrapper">
+            <input
+              id="password"
+              v-model="password"
+              :type="showPassword ? 'text' : 'password'"
+              placeholder="Enter password"
+              required
+              :disabled="loading"
+            />
+            <button
+              type="button"
+              class="toggle-password-btn"
+              :aria-label="showPassword ? 'Hide password' : 'Show password'"
+              :aria-pressed="showPassword"
+              :disabled="loading"
+              @click="togglePasswordVisibility"
+              data-testid="toggle-password"
+            >
+              <svg v-if="showPassword" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <!-- Eye slash (hide) icon -->
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                <line x1="1" y1="1" x2="23" y2="23" />
+              </svg>
+              <svg v-else xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <!-- Eye (show) icon -->
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
         </div>
         
         <div v-if="error" class="error-message">
@@ -55,6 +77,11 @@ const username = ref('')
 const password = ref('')
 const loading = ref(false)
 const error = ref('')
+const showPassword = ref(false)
+
+function togglePasswordVisibility() {
+  showPassword.value = !showPassword.value
+}
 
 async function handleLogin() {
   if (!username.value || !password.value) {
@@ -137,6 +164,12 @@ h1 {
   font-size: 14px;
 }
 
+.password-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
 .form-group input {
   width: 100%;
   padding: 12px 16px;
@@ -145,6 +178,10 @@ h1 {
   font-size: 14px;
   transition: border-color 0.2s;
   box-sizing: border-box;
+}
+
+.password-wrapper input {
+  padding-right: 48px;
 }
 
 .form-group input:focus {
@@ -156,6 +193,44 @@ h1 {
 .form-group input:disabled {
   background-color: #f1f5f9;
   cursor: not-allowed;
+}
+
+.toggle-password-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  padding: 8px;
+  cursor: pointer;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: color 0.2s, background-color 0.2s;
+}
+
+.toggle-password-btn:hover:not(:disabled) {
+  color: #334155;
+  background-color: #f1f5f9;
+}
+
+.toggle-password-btn:focus {
+  outline: none;
+  color: #667eea;
+  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.3);
+}
+
+.toggle-password-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.toggle-password-btn svg {
+  width: 20px;
+  height: 20px;
 }
 
 .error-message {
