@@ -5,6 +5,12 @@
         <div class="header-content">
           <h1>Route Planning Engine</h1>
           <div class="user-section">
+            <span v-if="store.workspace" 
+                  class="workspace-badge" 
+                  data-testid="active-workspace"
+                  :title="`Workspace: ${store.workspace}`">
+              Workspace: {{ store.workspace }}
+            </span>
             <span class="username">{{ store.user }}</span>
             <button @click="handleLogout" class="btn-logout">Logout</button>
           </div>
@@ -106,6 +112,20 @@ async function handleLogout() {
   display: flex;
   align-items: center;
   gap: 1rem;
+}
+
+.workspace-badge {
+  background-color: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.85rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: help;
 }
 
 .username {
