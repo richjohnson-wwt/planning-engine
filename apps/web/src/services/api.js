@@ -80,6 +80,10 @@ export const workspaceAPI = {
   
   getStates(workspaceName) {
     return api.get(`/workspaces/${workspaceName}/states`)
+  },
+  
+  delete(workspaceName) {
+    return api.delete(`/workspaces/${workspaceName}`)
   }
 }
 

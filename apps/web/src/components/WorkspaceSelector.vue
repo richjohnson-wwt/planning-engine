@@ -21,17 +21,29 @@
     <!-- Select Existing Workspace -->
     <div v-if="mode === 'select'" class="form-group">
       <label for="workspace-select">Select Workspace</label>
-      <select
-        id="workspace-select"
-        v-model="selectedWorkspace"
-        class="form-control"
-        @change="selectWorkspace"
-      >
-        <option value="">-- Choose a workspace --</option>
-        <option v-for="ws in workspaces" :key="ws" :value="ws">
-          {{ ws }}
-        </option>
-      </select>
+      <div class="workspace-controls">
+        <select
+          id="workspace-select"
+          v-model="selectedWorkspace"
+          class="form-control"
+          @change="selectWorkspace"
+        >
+          <option value="">-- Choose a workspace --</option>
+          <option v-for="ws in workspaces" :key="ws" :value="ws">
+            {{ ws }}
+          </option>
+        </select>
+        <button
+          v-if="selectedWorkspace"
+          @click="confirmDelete"
+          class="btn btn-danger"
+          title="Delete workspace"
+          :disabled="deleting"
+        >
+          <span v-if="deleting">Deleting...</span>
+          <span v-else>🗑️ Delete</span>
+        </button>
+      </div>
       <p v-if="loading" class="help-text">Loading workspaces...</p>
       <p v-else-if="workspaces.length === 0" class="help-text">No workspaces found. Create a new one!</p>
     </div>
@@ -66,6 +78,7 @@ const workspaceName = ref('')
 const selectedWorkspace = ref('')
 const workspaces = ref([])
 const loading = ref(false)
+const deleting = ref(false)
 
 const canCreate = computed(() => {
   return workspaceName.value.trim() !== ''
@@ -104,6 +117,45 @@ async function createWorkspace() {
     workspaceName.value = ''
   } catch (err) {
     alert(`Error creating workspace: ${err.response?.data?.detail || err.message}`)
+  }
+}
+
+function confirmDelete() {
+  if (!selectedWorkspace.value) return
+  
+  const confirmMessage = `Are you sure you want to delete workspace "${selectedWorkspace.value}"?\n\nThis will permanently delete all data including:\n- Input files\n- Geocoded sites\n- Clusters\n- Planning results\n- Teams\n- Progress tracking\n\nThis action cannot be undone.`
+  
+  if (confirm(confirmMessage)) {
+    deleteWorkspace()
+  }
+}
+
+async function deleteWorkspace() {
+  if (!selectedWorkspace.value) return
+  
+  const workspaceToDelete = selectedWorkspace.value
+  
+  try {
+    deleting.value = true
+    await workspaceAPI.delete(workspaceToDelete)
+    
+    // Clear the selected workspace from the planning store if it matches
+    if (store.workspace === workspaceToDelete) {
+      store.reset()
+    }
+    
+    // Reset local selection
+    selectedWorkspace.value = ''
+    
+    // Refresh workspace list
+    await loadWorkspaces()
+    
+    alert(`Workspace "${workspaceToDelete}" deleted successfully!`)
+  } catch (err) {
+    console.error('Error deleting workspace:', err)
+    alert(`Error deleting workspace: ${err.response?.data?.detail || err.message}`)
+  } finally {
+    deleting.value = false
   }
 }
 
@@ -164,7 +216,14 @@ label {
   color: #374151;
 }
 
+.workspace-controls {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
 .form-control {
+  flex: 1;
   padding: 0.5rem;
   border: 1px solid #d1d5db;
   border-radius: 4px;
@@ -195,6 +254,7 @@ select.form-control {
   cursor: pointer;
   transition: all 0.2s;
   margin-top: 0.5rem;
+  white-space: nowrap;
 }
 
 .btn-primary {
@@ -204,6 +264,17 @@ select.form-control {
 
 .btn-primary:hover:not(:disabled) {
   background-color: #1e40af;
+}
+
+.btn-danger {
+  background-color: #dc2626;
+  color: white;
+  margin-top: 0;
+  padding: 0.5rem 1rem;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: #b91c1c;
 }
 
 .btn:disabled {
