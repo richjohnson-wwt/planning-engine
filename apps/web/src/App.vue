@@ -34,7 +34,7 @@
     
     <footer class="app-footer">
       <div class="container">
-        <p>&copy; 2025 Route Planning Engine</p>
+        <p>&copy; {{ currentYear }} Route Planning Engine &middot; v{{ appVersion }}</p>
       </div>
     </footer>
   </div>
@@ -45,10 +45,15 @@ import { usePlanningStore } from './stores/planning'
 import { useRouter } from 'vue-router'
 import { authAPI } from './services/api'
 import { ref, onMounted, watch } from 'vue'
+import pkg from '../package.json'
 
 const store = usePlanningStore()
 const router = useRouter()
 const isAdmin = ref(false)
+
+// Dynamic footer values
+const currentYear = new Date().getFullYear()
+const appVersion = pkg.version
 
 // Check if current user is admin
 async function checkAdminStatus() {
