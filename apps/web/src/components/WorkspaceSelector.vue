@@ -46,6 +46,24 @@
       </div>
       <p v-if="loading" class="help-text">Loading workspaces...</p>
       <p v-else-if="workspaces.length === 0" class="help-text">No workspaces found. Create a new one!</p>
+      
+      <!-- Delete Status Message -->
+      <div 
+        v-if="deleteStatus.message"
+        :class="['status-message', deleteStatus.type]"
+        :role="deleteStatus.type === 'success' ? 'status' : 'alert'"
+        data-testid="delete-status"
+      >
+        <span>{{ deleteStatus.message }}</span>
+        <button
+          v-if="deleteStatus.type === 'error'"
+          @click="dismissStatus"
+          class="dismiss-btn"
+          aria-label="Dismiss"
+        >
+          ×
+        </button>
+      </div>
     </div>
     
     <!-- Create New Workspace -->
@@ -68,7 +86,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { usePlanningStore } from '../stores/planning'
 import { workspaceAPI } from '../services/api'
 
@@ -79,6 +97,11 @@ const selectedWorkspace = ref('')
 const workspaces = ref([])
 const loading = ref(false)
 const deleting = ref(false)
+const deleteStatus = ref({
+  message: '',
+  type: '', // 'success' or 'error'
+})
+let statusTimer = null
 
 const canCreate = computed(() => {
   return workspaceName.value.trim() !== ''
@@ -130,8 +153,38 @@ function confirmDelete() {
   }
 }
 
+function showDeleteStatus(message, type) {
+  // Clear any existing timer
+  if (statusTimer) {
+    clearTimeout(statusTimer)
+    statusTimer = null
+  }
+  
+  // Set the new message
+  deleteStatus.value = { message, type }
+  
+  // Auto-dismiss success messages after 4 seconds
+  if (type === 'success') {
+    statusTimer = setTimeout(() => {
+      deleteStatus.value = { message: '', type: '' }
+      statusTimer = null
+    }, 4000)
+  }
+}
+
+function dismissStatus() {
+  if (statusTimer) {
+    clearTimeout(statusTimer)
+    statusTimer = null
+  }
+  deleteStatus.value = { message: '', type: '' }
+}
+
 async function deleteWorkspace() {
   if (!selectedWorkspace.value) return
+  
+  // Clear any existing status message when starting a new delete
+  dismissStatus()
   
   const workspaceToDelete = selectedWorkspace.value
   
@@ -150,14 +203,22 @@ async function deleteWorkspace() {
     // Refresh workspace list
     await loadWorkspaces()
     
-    alert(`Workspace "${workspaceToDelete}" deleted successfully!`)
+    showDeleteStatus(`Workspace "${workspaceToDelete}" deleted successfully!`, 'success')
   } catch (err) {
     console.error('Error deleting workspace:', err)
-    alert(`Error deleting workspace: ${err.response?.data?.detail || err.message}`)
+    showDeleteStatus(`Error deleting workspace: ${err.response?.data?.detail || err.message}`, 'error')
   } finally {
     deleting.value = false
   }
 }
+
+// Clean up timer on component unmount
+onBeforeUnmount(() => {
+  if (statusTimer) {
+    clearTimeout(statusTimer)
+    statusTimer = null
+  }
+})
 
 // Load workspaces on mount
 onMounted(() => {
@@ -280,5 +341,44 @@ select.form-control {
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.status-message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  margin-top: 0.5rem;
+}
+
+.status-message.success {
+  background-color: #d1fae5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+}
+
+.status-message.error {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
+.dismiss-btn {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  color: inherit;
+  padding: 0 0.25rem;
+  margin-left: 0.5rem;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+
+.dismiss-btn:hover {
+  opacity: 1;
 }
 </style>
